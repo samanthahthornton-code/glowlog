@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#fdf4ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="GlowLog">
+<link rel="manifest" href="manifest.json">
+<title>GlowLog</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fdf4ff; --surface: #ffffff; --surface2: #f5e6ff;
+    --accent: #d084f0; --accent2: #f7a8e0;
+    --mint: #a8e6cf; --sky: #a8d8f0; --peach: #f7c5a0;
+    --lemon: #f7e6a0; --lilac: #c9b8f5;
+    --text: #3a2d45; --text2: #8a7a98;
+    --success: #7dd9a8; --warning: #f5b87a;
+    --border: rgba(208,132,240,0.18);
+    --radius: 18px; --radius-sm: 12px;
+  }
+  body {
+    font-family: 'Space Grotesk', -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; max-width: 430px; margin: 0 auto; position: relative;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 300px 200px at 10% 15%, rgba(200,160,245,0.18) 0%, transparent 70%),
+      radial-gradient(ellipse 250px 180px at 90% 5%, rgba(168,214,240,0.22) 0%, transparent 70%),
+      radial-gradient(ellipse 200px 150px at 80% 60%, rgba(247,197,160,0.15) 0%, transparent 70%),
+      radial-gradient(ellipse 180px 130px at 5% 80%, rgba(168,230,207,0.18) 0%, transparent 70%),
+      radial-gradient(ellipse 220px 160px at 50% 95%, rgba(247,230,160,0.12) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body > * { position: relative; z-index: 1; }
+  .header {
+    padding: 52px 22px 14px;
+    background: rgba(253,244,255,0.88); backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 10;
+    border-bottom: 1px solid var(--border);
+  }
+  .header h1 { font-size: 30px; font-weight: 700; letter-spacing: -1px; color: var(--text); }
+  .header h1 span { color: var(--accent); }
+  .header .date { font-size: 12px; color: var(--text2); margin-top: 2px; font-weight: 500; }
+  .streak-bar {
+    margin: 14px 20px 14px; background: var(--surface);
+    border-radius: var(--radius); padding: 14px 16px;
+    display: flex; align-items: center; gap: 12px;
+    border: 1.5px solid rgba(201,184,245,0.4);
+  }
+  .streak-icon { font-size: 22px; }
+  .streak-info { flex: 1; }
+  .streak-info .num { font-size: 22px; font-weight: 700; color: var(--accent); }
+  .streak-info .label { font-size: 11px; color: var(--text2); font-weight: 500; }
+  .progress-ring { position: relative; width: 46px; height: 46px; }
+  .progress-ring svg { transform: rotate(-90deg); }
+  .progress-ring .pct {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: var(--accent);
+  }
+  .tabs {
+    display: flex; margin: 0 20px 16px;
+    background: rgba(255,255,255,0.7); border-radius: var(--radius-sm);
+    padding: 4px; gap: 3px; border: 1.5px solid var(--border); backdrop-filter: blur(8px);
+  }
+  .tab {
+    flex: 1; padding: 8px 0; border: none; border-radius: 10px;
+    background: transparent; color: var(--text2);
+    font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.2s;
+  }
+  .tab.active { background: var(--accent); color: #fff; }
+  .content { padding: 0 20px 110px; }
+  .section-label {
+    font-size: 10px; font-weight: 700; color: var(--text2);
+    text-transform: uppercase; letter-spacing: 1.5px; margin: 20px 0 9px;
+  }
+  .routine-card {
+    background: rgba(255,255,255,0.85); border-radius: var(--radius);
+    margin-bottom: 10px; border: 1.5px solid rgba(201,184,245,0.3);
+    overflow: hidden; transition: all 0.2s; backdrop-filter: blur(6px);
+  }
+  .routine-card.done { border-color: rgba(125,217,168,0.5); background: rgba(168,230,207,0.08); }
+  .routine-item { display: flex; align-items: center; gap: 12px; padding: 13px 15px; cursor: pointer; }
+  .routine-item:not(:last-child) { border-bottom: 1px solid rgba(201,184,245,0.15); }
+  .check-circle {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid rgba(201,184,245,0.5);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.2s; font-size: 13px;
+  }
+  .check-circle.checked { background: var(--success); border-color: var(--success); color: #fff; }
+  .step-info { flex: 1; }
+  .step-name { font-size: 14px; font-weight: 600; color: var(--text); }
+  .step-detail { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .step-badge { font-size: 10px; padding: 3px 9px; border-radius: 20px; font-weight: 700; flex-shrink: 0; }
+  .badge-am { background: rgba(247,230,160,0.4); color: #b5841a; }
+  .badge-pm { background: rgba(168,214,240,0.4); color: #2a7fa8; }
+  .badge-weekly { background: rgba(201,184,245,0.4); color: #7050c0; }
+  .badge-monthly { background: rgba(247,197,160,0.4); color: #b55a20; }
+  .retinol-note {
+    font-size: 11px; color: var(--text2); text-align: center;
+    padding: 6px 12px; margin: -4px 0 8px;
+    background: rgba(247,230,160,0.2); border-radius: 8px;
+    border: 1px solid rgba(247,230,160,0.4);
+  }
+  .mask-selector {
+    background: rgba(255,255,255,0.85); border-radius: var(--radius);
+    border: 1.5px solid rgba(168,230,207,0.4); overflow: hidden;
+    backdrop-filter: blur(6px); margin-bottom: 8px;
+  }
+  .mask-header { display: flex; align-items: center; gap: 10px; padding: 13px 15px; }
+  .mask-icon { font-size: 18px; }
+  .mask-title { font-size: 14px; font-weight: 600; flex: 1; }
+  .mask-sub { font-size: 11px; color: var(--text2); }
+  .mask-toggle-btn {
+    font-size: 11px; padding: 4px 11px; border-radius: 20px;
+    border: 1.5px solid rgba(168,230,207,0.6);
+    background: transparent; color: #1a8050; cursor: pointer; font-family: inherit; font-weight: 700;
+  }
+  .mask-toggle-btn.on { background: var(--mint); border-color: var(--mint); color: #0f5535; }
+  .mask-options { border-top: 1px solid rgba(168,230,207,0.2); padding: 10px 15px 13px; display: none; }
+  .mask-options.open { display: block; }
+  .mask-label { font-size: 11px; color: var(--text2); font-weight: 500; margin-bottom: 7px; }
+  .mask-type-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+  .mask-chip {
+    padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    border: 1.5px solid rgba(201,184,245,0.4); background: transparent;
+    color: var(--text2); cursor: pointer; font-family: inherit; transition: all 0.15s;
+  }
+  .mask-chip.selected { background: var(--lilac); border-color: var(--lilac); color: #3a1a6a; }
+  .mask-warning { font-size: 10px; color: #b55a20; margin-top: 9px; font-weight: 500; }
+  .log-btn {
+    width: 100%; margin-top: 16px; padding: 15px; border: none;
+    border-radius: var(--radius); background: var(--accent); color: #fff;
+    font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.2s;
+  }
+  .log-btn:active { transform: scale(0.98); }
+  .log-entry {
+    background: rgba(255,255,255,0.85); border-radius: var(--radius);
+    padding: 13px 15px; margin-bottom: 10px;
+    border: 1.5px solid rgba(201,184,245,0.25); backdrop-filter: blur(6px);
+  }
+  .log-entry .log-date { font-size: 11px; color: var(--accent); font-weight: 700; margin-bottom: 5px; }
+  .log-entry .log-steps { font-size: 12px; color: var(--text2); line-height: 1.6; }
+  .log-entry .log-complete {
+    display: inline-block; font-size: 10px; padding: 2px 9px;
+    border-radius: 20px; margin-top: 8px; font-weight: 700;
+  }
+  .complete-yes { background: rgba(125,217,168,0.2); color: #1a7a50; }
+  .complete-partial { background: rgba(245,184,122,0.2); color: #b55a20; }
+  .notes-input {
+    width: 100%; padding: 12px 14px; margin-top: 12px;
+    background: rgba(255,255,255,0.7); border: 1.5px solid rgba(201,184,245,0.3);
+    border-radius: var(--radius-sm); color: var(--text);
+    font-size: 13px; resize: none; height: 76px; font-family: inherit;
+  }
+  .notes-input::placeholder { color: var(--text2); }
+  .notes-input:focus { outline: none; border-color: var(--accent); }
+  .tip-card {
+    background: rgba(255,255,255,0.7); border: 1.5px solid rgba(247,168,224,0.35);
+    border-radius: var(--radius); padding: 13px 15px; margin-bottom: 16px;
+  }
+  .tip-card .tip-label { font-size: 9px; color: var(--accent2); font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 5px; }
+  .tip-card .tip-text { font-size: 12px; color: var(--text2); line-height: 1.55; }
+  .empty-log { text-align: center; padding: 40px 0; color: var(--text2); font-size: 13px; line-height: 1.7; }
+  .schedule-item {
+    background: rgba(255,255,255,0.8); border-radius: var(--radius);
+    padding: 13px 15px; margin-bottom: 10px;
+    border: 1.5px solid rgba(201,184,245,0.25);
+    display: flex; gap: 13px; align-items: flex-start;
+  }
+  .schedule-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .dot-am { background: #e8c060; } .dot-pm { background: #80b8e0; }
+  .dot-weekly { background: #c9b8f5; } .dot-monthly { background: #f7c5a0; }
+  .schedule-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+  .schedule-products { font-size: 11px; color: var(--text2); line-height: 1.8; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .install-banner {
+    margin: 0 20px 14px; background: rgba(255,255,255,0.7);
+    border: 1.5px solid var(--border); border-radius: var(--radius);
+    padding: 11px 13px; font-size: 12px; color: var(--text2);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .install-icon { font-size: 18px; flex-shrink: 0; }
+  .dismiss-btn { margin-left: auto; background: none; border: none; color: var(--text2); cursor: pointer; font-size: 18px; padding: 0 4px; }
+
+  /* ── Analytics styles ── */
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-bottom: 4px; }
+  .stat-card {
+    background: rgba(255,255,255,0.85); border-radius: var(--radius);
+    border: 1.5px solid rgba(201,184,245,0.25); padding: 14px 14px 12px;
+    backdrop-filter: blur(6px);
+  }
+  .stat-val { font-size: 26px; font-weight: 700; line-height: 1; }
+  .stat-lbl { font-size: 11px; color: var(--text2); margin-top: 4px; font-weight: 500; }
+  .stat-sub { font-size: 10px; color: var(--text2); margin-top: 2px; opacity: 0.7; }
+
+  .consistency-card {
+    background: rgba(255,255,255,0.85); border-radius: var(--radius);
+    border: 1.5px solid rgba(201,184,245,0.25); padding: 14px 15px;
+    margin-bottom: 10px; backdrop-filter: blur(6px);
+  }
+  .consistency-row { margin-bottom: 11px; }
+  .consistency-row:last-child { margin-bottom: 0; }
+  .cons-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .cons-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .cons-pct { font-size: 12px; font-weight: 700; }
+  .cons-bar-bg {
+    height: 8px; background: rgba(201,184,245,0.15);
+    border-radius: 10px; overflow: hidden;
+  }
+  .cons-bar-fill { height: 100%; border-radius: 10px; transition: width 0.6s ease; }
+
+  .heatmap-card {
+    background: rgba(255,255,255,0.85); border-radius: var(--radius);
+    border: 1.5px solid rgba(201,184,245,0.25); padding: 14px 15px;
+    margin-bottom: 10px; backdrop-filter: blur(6px);
+  }
+  .heatmap-title { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .heatmap-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .hm-cell {
+    width: 22px; height: 22px; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8px; color: transparent; font-weight: 700;
+    transition: all 0.2s;
+  }
+  .hm-cell.hm-none { background: rgba(201,184,245,0.1); border: 1px solid rgba(201,184,245,0.2); }
+  .hm-cell.hm-low { background: rgba(208,132,240,0.2); }
+  .hm-cell.hm-mid { background: rgba(208,132,240,0.45); }
+  .hm-cell.hm-high { background: rgba(208,132,240,0.75); }
+  .hm-cell.hm-full { background: var(--accent); }
+  .hm-cell.hm-today { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hm-legend { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .hm-legend-lbl { font-size: 10px; color: var(--text2); }
+  .hm-legend-dots { display: flex; gap: 3px; }
+  .hm-legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+  .day-breakdown-card {
+    background: rgba(255,255,255,0.85); border-radius: var(--radius);
+    border: 1.5px solid rgba(201,184,245,0.25); padding: 14px 15px;
+    margin-bottom: 10px; backdrop-filter: blur(6px);
+  }
+  .day-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .day-row:last-child { margin-bottom: 0; }
+  .day-name { font-size: 12px; font-weight: 600; width: 28px; color: var(--text2); }
+  .day-bar-bg { flex: 1; height: 10px; background: rgba(168,214,240,0.2); border-radius: 10px; overflow: hidden; }
+  .day-bar-fill { height: 100%; border-radius: 10px; background: var(--sky); transition: width 0.5s ease; }
+  .day-pct { font-size: 11px; font-weight: 700; color: var(--text2); width: 32px; text-align: right; }
+
+  .insight-card {
+    border-radius: var(--radius); padding: 13px 15px; margin-bottom: 10px;
+    border: 1.5px solid; backdrop-filter: blur(6px);
+  }
+  .insight-card.good { background: rgba(168,230,207,0.1); border-color: rgba(125,217,168,0.35); }
+  .insight-card.warn { background: rgba(247,197,160,0.1); border-color: rgba(245,184,122,0.4); }
+  .insight-card.info { background: rgba(168,214,240,0.1); border-color: rgba(168,214,240,0.4); }
+  .insight-icon { font-size: 16px; margin-bottom: 4px; }
+  .insight-text { font-size: 12px; line-height: 1.55; color: var(--text); }
+  .insight-text strong { font-weight: 700; }
+
+  .range-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .range-tab {
+    padding: 5px 13px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    border: 1.5px solid rgba(201,184,245,0.35); background: transparent;
+    color: var(--text2); cursor: pointer; font-family: inherit; transition: all 0.2s;
+  }
+  .range-tab.active { background: var(--lilac); border-color: var(--lilac); color: #3a1a6a; }
+
+  .no-data-msg { text-align: center; padding: 30px 0; color: var(--text2); font-size: 13px; line-height: 1.7; }
+  .mask-freq-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(201,184,245,0.12); }
+  .mask-freq-row:last-child { border-bottom: none; }
+  .mask-freq-name { font-size: 13px; color: var(--text); }
+  .mask-freq-count { font-size: 12px; font-weight: 700; color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Glow<span>Log</span></h1>
+  <div class="date" id="todayDate"></div>
+</div>
+
+<div id="installBanner" class="install-banner" style="display:none;">
+  <span class="install-icon">📲</span>
+  <span>Add to Home Screen to use as an app</span>
+  <button class="dismiss-btn" onclick="document.getElementById('installBanner').style.display='none'">×</button>
+</div>
+
+<div class="streak-bar">
+  <div class="streak-icon">🔥</div>
+  <div class="streak-info">
+    <div class="num" id="streakNum">0</div>
+    <div class="label">day streak</div>
+  </div>
+  <div class="progress-ring">
+    <svg width="46" height="46" viewBox="0 0 46 46">
+      <circle cx="23" cy="23" r="19" fill="none" stroke="rgba(208,132,240,0.12)" stroke-width="4"/>
+      <circle cx="23" cy="23" r="19" fill="none" stroke="#d084f0" stroke-width="4"
+        stroke-dasharray="119.4" id="progressCircle" stroke-dashoffset="119.4" stroke-linecap="round"/>
+    </svg>
+    <div class="pct" id="progressPct">0%</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPage('today',this)">Today</button>
+  <button class="tab" onclick="showPage('schedule',this)">Schedule</button>
+  <button class="tab" onclick="showPage('log',this)">History</button>
+  <button class="tab" onclick="showPage('analytics',this)">Insights</button>
+</div>
+
+<div class="content">
+
+  <!-- TODAY -->
+  <div id="page-today" class="page active">
+    <div class="tip-card" id="tipCard"></div>
+    <div class="section-label">Morning routine</div>
+    <div id="amRoutine"></div>
+    <div class="section-label">Evening routine</div>
+    <div id="retinolNote" class="retinol-note" style="display:none;"></div>
+    <div id="pmRoutine"></div>
+    <div class="section-label">Face mask tonight?</div>
+    <div class="mask-selector">
+      <div class="mask-header">
+        <div class="mask-icon">🧖</div>
+        <div class="mask-title">Face Mask</div>
+        <div class="mask-sub" id="maskSubText">optional</div>
+        <button class="mask-toggle-btn" id="maskToggleBtn" onclick="toggleMask()">Add</button>
+      </div>
+      <div class="mask-options" id="maskOptions">
+        <div class="mask-label">What type?</div>
+        <div class="mask-type-grid">
+          <button class="mask-chip" onclick="selectMask(this,'Hydrating mask')">Hydrating</button>
+          <button class="mask-chip" onclick="selectMask(this,'Brightening mask')">Brightening</button>
+          <button class="mask-chip" onclick="selectMask(this,'Clay/detox mask')">Clay / Detox</button>
+          <button class="mask-chip" onclick="selectMask(this,'Sheet mask')">Sheet mask</button>
+          <button class="mask-chip" onclick="selectMask(this,'Exfoliating mask')">Exfoliating</button>
+          <button class="mask-chip" onclick="selectMask(this,'Spot treatment mask')">Spot treatment</button>
+        </div>
+        <div class="mask-warning">Tip: skip retinol on nights you use an exfoliating mask</div>
+      </div>
+    </div>
+    <div class="section-label">This week / this month</div>
+    <div id="extraRoutine"></div>
+    <textarea class="notes-input" id="notesInput" placeholder="Notes — skin reactions, products, how you're feeling..."></textarea>
+    <button class="log-btn" onclick="logToday()">Save Today's Log</button>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div id="page-schedule" class="page">
+    <div class="section-label">Daily — morning</div>
+    <div class="schedule-item">
+      <div class="schedule-dot dot-am"></div>
+      <div>
+        <div class="schedule-title">AM Routine (5–7 min)</div>
+        <div class="schedule-products">1. Gentle Cleanser<br>2. Vitamin C Serum<br>3. Moisturizer (Laneige)<br>4. SPF 50 Sunscreen — never skip</div>
+      </div>
+    </div>
+    <div class="section-label">Daily — evening</div>
+    <div class="schedule-item">
+      <div class="schedule-dot dot-pm"></div>
+      <div>
+        <div class="schedule-title">PM Routine (5–7 min)</div>
+        <div class="schedule-products">1. Gentle Cleanser<br>2. Niacinamide Serum 10%<br>3. Moisturizer (Laneige)<br>4. Retinol 0.2% — Mon / Wed / Fri (2–3x/week)<br>5. Lip Sleeping Mask — last step always</div>
+      </div>
+    </div>
+    <div class="section-label">As desired — evening</div>
+    <div class="schedule-item">
+      <div class="schedule-dot" style="background:#a8e6cf;"></div>
+      <div>
+        <div class="schedule-title">Face Mask (optional)</div>
+        <div class="schedule-products">After cleansing, before moisturizer<br>Any type: hydrating, brightening, clay, sheet, spot<br>Skip retinol on nights with exfoliating masks</div>
+      </div>
+    </div>
+    <div class="section-label">Weekly</div>
+    <div class="schedule-item">
+      <div class="schedule-dot dot-weekly"></div>
+      <div>
+        <div class="schedule-title">AHA/BHA Exfoliant — 1x per week</div>
+        <div class="schedule-products">Paula's Choice BHA or The Ordinary AHA 30%<br>Best Sunday evenings — skip retinol same night</div>
+      </div>
+    </div>
+    <div class="section-label">Monthly / as needed</div>
+    <div class="schedule-item">
+      <div class="schedule-dot dot-monthly"></div>
+      <div>
+        <div class="schedule-title">Chemical Peel (in-office)</div>
+        <div class="schedule-products">Lactic or mandelic acid — Detroit specialist<br>Every 4–6 weeks, minimum 3 sessions<br>Avoid 5 days before/after: retinol + exfoliants</div>
+      </div>
+    </div>
+    <div class="section-label">Key rules</div>
+    <div class="schedule-item"><div class="schedule-dot" style="background:#f5a0a0;"></div><div><div class="schedule-title">Never skip SPF</div><div class="schedule-products">Retinol + acids worsen hyperpigmentation without daily SPF 50</div></div></div>
+    <div class="schedule-item"><div class="schedule-dot" style="background:#f5a0a0;"></div><div><div class="schedule-title">Retinol is 2–3x per week max</div><div class="schedule-products">Mon / Wed / Fri only. Never daily. Let skin adjust.</div></div></div>
+    <div class="schedule-item"><div class="schedule-dot" style="background:#f5a0a0;"></div><div><div class="schedule-title">Patch test everything new</div><div class="schedule-products">48 hours on inner arm before face application</div></div></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="page-log" class="page">
+    <div class="section-label">Your history</div>
+    <div id="logList"></div>
+  </div>
+
+  <!-- ANALYTICS -->
+  <div id="page-analytics" class="page">
+    <div class="range-tabs">
+      <button class="range-tab active" onclick="setRange(7,this)">7 days</button>
+      <button class="range-tab" onclick="setRange(30,this)">30 days</button>
+      <button class="range-tab" onclick="setRange(90,this)">All time</button>
+    </div>
+    <div id="analyticsContent"></div>
+  </div>
+
+</div>
+
+<script>
+const STEPS = {
+  am: [
+    { id:'cleanser', name:'Gentle Cleanser', detail:'Cetaphil or La Roche-Posay' },
+    { id:'vitc', name:'Vitamin C Serum', detail:'TruSkin or Skinceuticals CE Ferulic' },
+    { id:'moisturizer_am', name:'Moisturizer', detail:'Laneige' },
+    { id:'spf', name:'SPF 50 Sunscreen', detail:'Every morning — no exceptions' }
+  ],
+  pm: [
+    { id:'cleanser_pm', name:'Gentle Cleanser', detail:'Same as AM' },
+    { id:'niacinamide', name:'Niacinamide Serum 10%', detail:'The Ordinary — every night' },
+    { id:'moisturizer_pm', name:'Moisturizer', detail:'Laneige' },
+    { id:'retinol', name:'Retinol 0.2%', detail:'Mon / Wed / Fri only — 2-3x per week', retinolOnly: true },
+    { id:'lipmask', name:'Lip Sleeping Mask', detail:'Laneige — always last step' }
+  ],
+  extra: [
+    { id:'aha_bha', name:'AHA/BHA Exfoliant', detail:'1x per week max — skip retinol same night', badge:'weekly', sundayOnly: true },
+    { id:'peel', name:'Chemical Peel Reminder', detail:'Schedule Detroit appointment — every 4-6 weeks', badge:'monthly' }
+  ]
+};
+
+const ALL_TRACKABLE = [
+  ...STEPS.am,
+  ...STEPS.pm.filter(s => !s.retinolOnly),
+  { id:'retinol', name:'Retinol 0.2%' }
+];
+
+const STEP_COLORS = {
+  cleanser: '#a8d8f0', vitc: '#f7e6a0', moisturizer_am: '#c9b8f5',
+  spf: '#f7c5a0', cleanser_pm: '#a8d8f0', niacinamide: '#a8e6cf',
+  moisturizer_pm: '#c9b8f5', retinol: '#f5b87a', lipmask: '#f7a8e0'
+};
+
+const TIPS = [
+  "SPF is your #1 anti-hyperpigmentation tool. No exceptions, rain or shine.",
+  "Niacinamide + Vitamin C = hyperpigmentation's worst enemies. Consistency beats intensity.",
+  "Retinol night? Skip the AHA/BHA — never run both actives in one session.",
+  "Feeling dry or tight? Drop retinol to 1x this week and let your barrier rebuild.",
+  "With melanated skin: slow and steady always wins. More product is not faster results.",
+  "Had a chemical peel recently? Give skin 5 full days before resuming retinol or acids.",
+  "Skin takes 4-6 weeks to visibly respond. Trust the routine, track the progress.",
+  "Face mask nights count too — log them to spot what works best for your skin."
+];
+
+const TODAY_KEY = new Date().toDateString();
+let checked = JSON.parse(localStorage.getItem('checked_'+TODAY_KEY) || '{}');
+let logs = JSON.parse(localStorage.getItem('glowlogs') || '[]');
+let maskOn = false, selectedMask = '';
+let analyticsRange = 7;
+
+function todayLabel() {
+  return new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+}
+document.getElementById('todayDate').textContent = todayLabel();
+
+function isRetinolDay() { const d=new Date().getDay(); return d===1||d===3||d===5; }
+function isSunday() { return new Date().getDay()===0; }
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(name==='log') renderLog();
+  if(name==='analytics') renderAnalytics();
+}
+
+function setRange(days, btn) {
+  analyticsRange = days;
+  document.querySelectorAll('.range-tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  renderAnalytics();
+}
+
+function toggleMask() {
+  maskOn = !maskOn;
+  const btn=document.getElementById('maskToggleBtn');
+  const opts=document.getElementById('maskOptions');
+  const sub=document.getElementById('maskSubText');
+  if(maskOn){
+    btn.textContent='Remove'; btn.classList.add('on');
+    opts.classList.add('open'); sub.textContent='added tonight';
+    checked['face_mask']=true;
+  } else {
+    btn.textContent='Add'; btn.classList.remove('on');
+    opts.classList.remove('open'); sub.textContent='optional';
+    checked['face_mask']=false; selectedMask='';
+    document.querySelectorAll('.mask-chip').forEach(c=>c.classList.remove('selected'));
+  }
+  localStorage.setItem('checked_'+TODAY_KEY, JSON.stringify(checked));
+  updateProgress();
+}
+
+function selectMask(el,type) {
+  document.querySelectorAll('.mask-chip').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected'); selectedMask=type;
+}
+
+function renderRoutine(steps, containerId, type) {
+  const el=document.getElementById(containerId); el.innerHTML='';
+  const card=document.createElement('div');
+  const vis=steps.filter(s=>{ if(s.retinolOnly&&!isRetinolDay())return false; if(s.sundayOnly&&!isSunday())return false; return true; });
+  const allDone=vis.length>0&&vis.every(s=>checked[s.id]);
+  card.className='routine-card'+(allDone?' done':'');
+  vis.forEach(step=>{
+    const item=document.createElement('div'); item.className='routine-item';
+    const ck=checked[step.id];
+    let badge=type==='am'?'<span class="step-badge badge-am">AM</span>':
+              type==='pm'?'<span class="step-badge badge-pm">PM</span>':
+              step.badge==='weekly'?'<span class="step-badge badge-weekly">Weekly</span>':
+              '<span class="step-badge badge-monthly">Monthly</span>';
+    item.innerHTML=`<div class="check-circle ${ck?'checked':''}">${ck?'✓':''}</div>
+      <div class="step-info"><div class="step-name">${step.name}</div><div class="step-detail">${step.detail}</div></div>${badge}`;
+    item.onclick=()=>toggleStep(step.id);
+    card.appendChild(item);
+  });
+  el.appendChild(card);
+}
+
+function toggleStep(id) {
+  checked[id]=!checked[id];
+  localStorage.setItem('checked_'+TODAY_KEY,JSON.stringify(checked));
+  renderAll(); updateProgress();
+}
+
+function renderAll() {
+  renderRoutine(STEPS.am,'amRoutine','am');
+  const note=document.getElementById('retinolNote');
+  note.style.display='block';
+  note.textContent=isRetinolDay()?'Retinol night — Mon / Wed / Fri':'Rest night — no retinol today';
+  renderRoutine(STEPS.pm,'pmRoutine','pm');
+  renderRoutine(STEPS.extra,'extraRoutine','extra');
+}
+
+function updateProgress() {
+  const pmVis=STEPS.pm.filter(s=>!s.retinolOnly||isRetinolDay());
+  const allSteps=[...STEPS.am,...pmVis];
+  const total=allSteps.length;
+  const done=allSteps.filter(s=>checked[s.id]).length;
+  const pct=total>0?Math.round((done/total)*100):0;
+  document.getElementById('progressCircle').style.strokeDashoffset=119.4-(pct/100)*119.4;
+  document.getElementById('progressPct').textContent=pct+'%';
+  updateStreak();
+}
+
+function updateStreak() {
+  let streak=0;
+  const today=new Date();
+  for(let i=0;i<365;i++){
+    const d=new Date(today); d.setDate(d.getDate()-i);
+    const data=JSON.parse(localStorage.getItem('checked_'+d.toDateString())||'{}');
+    if(STEPS.am.every(s=>data[s.id])) streak++; else if(i>0) break;
+  }
+  document.getElementById('streakNum').textContent=streak;
+}
+
+function renderLog() {
+  const el=document.getElementById('logList');
+  if(logs.length===0){ el.innerHTML='<div class="empty-log">No logs yet<br>Complete your first routine and tap Save!</div>'; return; }
+  el.innerHTML=logs.slice().reverse().map(log=>{
+    const completed=log.steps.length; const isComplete=completed>=6;
+    return `<div class="log-entry">
+      <div class="log-date">${log.date}</div>
+      <div class="log-steps">${log.steps.join(' · ')}</div>
+      ${log.mask?`<div class="log-steps" style="margin-top:4px;">Mask: ${log.mask}</div>`:''}
+      ${log.notes?`<div class="log-steps" style="margin-top:5px;font-style:italic;opacity:0.8;">"${log.notes}"</div>`:''}
+      <span class="log-complete ${isComplete?'complete-yes':'complete-partial'}">${isComplete?'Full routine':completed+' steps done'}</span>
+    </div>`;
+  }).join('');
+}
+
+function logToday() {
+  const all=[...STEPS.am,...STEPS.pm,...STEPS.extra];
+  const completedSteps=Object.entries(checked).filter(([k,v])=>v&&k!=='face_mask').map(([k])=>{ const f=all.find(s=>s.id===k); return f?f.name:k; });
+  if(completedSteps.length===0&&!maskOn){ alert('Check off at least one step first!'); return; }
+  const notes=document.getElementById('notesInput').value.trim();
+  const existing=logs.findIndex(l=>l.date===todayLabel());
+  const entry={ date:todayLabel(), steps:completedSteps, mask:maskOn?(selectedMask||'Face mask'):'', notes, savedAt:new Date().toISOString() };
+  if(existing>=0) logs[existing]=entry; else logs.push(entry);
+  localStorage.setItem('glowlogs',JSON.stringify(logs));
+  document.getElementById('notesInput').value='';
+  const btn=document.querySelector('.log-btn');
+  btn.textContent='Saved!'; btn.style.background='#7dd9a8';
+  setTimeout(()=>{ btn.textContent="Save Today's Log"; btn.style.background=''; },2000);
+}
+
+function setTip() {
+  const tip=TIPS[new Date().getDay()%TIPS.length];
+  document.getElementById('tipCard').innerHTML=`<div class="tip-label">Today's tip</div><div class="tip-text">${tip}</div>`;
+}
+
+/* ── ANALYTICS ENGINE ── */
+function getLogsInRange(days) {
+  const cutoff=new Date(); cutoff.setDate(cutoff.getDate()-(days===9999?3650:days));
+  return logs.filter(l=>{ const d=new Date(l.savedAt||0); return d>=cutoff; });
+}
+
+function stepConsistency(rangeLogs, days) {
+  const result=[];
+  ALL_TRACKABLE.forEach(step=>{
+    let eligible=rangeLogs.length;
+    if(step.id==='retinol') {
+      eligible=Math.ceil((days===9999?rangeLogs.length:days)*3/7)||1;
+    }
+    const done=rangeLogs.filter(l=>l.steps.some(s=>s===step.name)).length;
+    result.push({ id:step.id, name:step.name, done, eligible: Math.max(eligible,1), pct:Math.round((done/Math.max(eligible,1))*100) });
+  });
+  return result.sort((a,b)=>b.pct-a.pct);
+}
+
+function dayOfWeekBreakdown(rangeLogs) {
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const counts=Array(7).fill(0), totals=Array(7).fill(0);
+  rangeLogs.forEach(l=>{
+    const d=new Date(l.savedAt||0).getDay();
+    if(l.steps.length>=4) counts[d]++;
+    totals[d]++;
+  });
+  return days.map((name,i)=>({ name, pct:totals[i]>0?Math.round((counts[i]/totals[i])*100):0, total:totals[i] }));
+}
+
+function maskBreakdown(rangeLogs) {
+  const freq={};
+  rangeLogs.forEach(l=>{ if(l.mask){ freq[l.mask]=(freq[l.mask]||0)+1; } });
+  return Object.entries(freq).sort((a,b)=>b[1]-a[1]);
+}
+
+function getInsights(rangeLogs, consistency, days) {
+  const insights=[];
+  const total=rangeLogs.length;
+  if(total===0) return insights;
+
+  const spf=consistency.find(s=>s.id==='spf');
+  const retinol=consistency.find(s=>s.id==='retinol');
+  const niac=consistency.find(s=>s.id==='niacinamide');
+  const vitc=consistency.find(s=>s.id==='vitc');
+  const fullDays=rangeLogs.filter(l=>l.steps.length>=6).length;
+  const fullPct=Math.round((fullDays/total)*100);
+  const maskDays=rangeLogs.filter(l=>l.mask).length;
+
+  if(spf&&spf.pct===100) insights.push({type:'good', icon:'☀️', text:`<strong>Perfect SPF streak</strong> — you've applied sunscreen every logged day in this period. This is the single most important thing you can do for hyperpigmentation.`});
+  else if(spf&&spf.pct<70) insights.push({type:'warn', icon:'⚠️', text:`<strong>SPF gaps detected</strong> — sunscreen was skipped on ${100-spf.pct}% of logged days. This directly slows down your hyperpigmentation progress.`});
+
+  if(retinol&&retinol.pct>=80) insights.push({type:'good', icon:'✨', text:`<strong>Retinol consistency: ${retinol.pct}%</strong> — you're hitting your Mon/Wed/Fri schedule reliably. Expect visible texture improvement by week 8.`});
+  else if(retinol&&retinol.pct<50) insights.push({type:'warn', icon:'💤', text:`<strong>Retinol only at ${retinol.pct}%</strong> — try setting a phone alarm for Mon/Wed/Fri evenings to build the habit.`});
+
+  if(niac&&vitc&&niac.pct>=80&&vitc.pct>=80) insights.push({type:'good', icon:'🌟', text:`<strong>Your brightening duo is locked in</strong> — Niacinamide at ${niac.pct}% and Vitamin C at ${vitc.pct}%. This combo is your biggest lever for even skin tone.`});
+
+  if(fullPct>=70) insights.push({type:'good', icon:'🏆', text:`<strong>${fullPct}% full routine days</strong> — you're completing the whole routine more often than not. That's what produces results.`});
+  else if(total>=5) insights.push({type:'info', icon:'📋', text:`<strong>${fullPct}% full routine completion</strong> — partial routines still help, but full routines are where the real transformation happens.`});
+
+  if(maskDays>0) insights.push({type:'info', icon:'🧖', text:`<strong>${maskDays} mask session${maskDays>1?'s':''}</strong> in this period. Keep logging the type — over time you'll see which masks your skin responds best to.`});
+
+  const worst=consistency.filter(s=>s.pct<50&&s.eligible>2);
+  if(worst.length>0) insights.push({type:'warn', icon:'🔍', text:`<strong>Least consistent steps:</strong> ${worst.map(s=>s.name).join(', ')}. These are your gaps to close next.`});
+
+  return insights;
+}
+
+function renderAnalytics() {
+  const el=document.getElementById('analyticsContent');
+  const days=analyticsRange===90?9999:analyticsRange;
+  const rangeLogs=getLogsInRange(days);
+
+  if(rangeLogs.length===0){
+    el.innerHTML=`<div class="no-data-msg">No logs in this range yet.<br>Start logging your routine and check back!</div>`;
+    return;
+  }
+
+  const consistency=stepConsistency(rangeLogs, analyticsRange);
+  const dayBreakdown=dayOfWeekBreakdown(rangeLogs);
+  const masks=maskBreakdown(rangeLogs);
+  const insights=getInsights(rangeLogs, consistency, analyticsRange);
+  const totalDays=rangeLogs.length;
+  const fullDays=rangeLogs.filter(l=>l.steps.length>=6).length;
+  const avgSteps=Math.round(rangeLogs.reduce((a,l)=>a+l.steps.length,0)/totalDays*10)/10;
+  const streak=parseInt(document.getElementById('streakNum').textContent)||0;
+
+  let html='';
+
+  // Summary stats
+  html+=`<div class="section-label">Overview</div>
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-val" style="color:var(--accent)">${totalDays}</div><div class="stat-lbl">days logged</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--success)">${Math.round((fullDays/totalDays)*100)}%</div><div class="stat-lbl">full routines</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:#80b8e0">${avgSteps}</div><div class="stat-lbl">avg steps/day</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--warning)">${streak}</div><div class="stat-lbl">current streak</div></div>
+  </div>`;
+
+  // Insights
+  if(insights.length>0){
+    html+=`<div class="section-label">Your insights</div>`;
+    insights.forEach(ins=>{
+      html+=`<div class="insight-card ${ins.type}"><div class="insight-icon">${ins.icon}</div><div class="insight-text">${ins.text}</div></div>`;
+    });
+  }
+
+  // Step consistency
+  html+=`<div class="section-label">Step consistency</div><div class="consistency-card">`;
+  consistency.forEach(step=>{
+    const color=STEP_COLORS[step.id]||'var(--accent)';
+    const pctColor=step.pct>=80?'#1a7a50':step.pct>=50?'#b5841a':'#c0392b';
+    html+=`<div class="consistency-row">
+      <div class="cons-top">
+        <span class="cons-name">${step.name}</span>
+        <span class="cons-pct" style="color:${pctColor}">${step.pct}%</span>
+      </div>
+      <div class="cons-bar-bg"><div class="cons-bar-fill" style="width:${step.pct}%;background:${color};"></div></div>
+    </div>`;
+  });
+  html+=`</div>`;
+
+  // 30-day heatmap (last 35 days)
+  html+=`<div class="section-label">Activity heatmap</div><div class="heatmap-card">`;
+  const heatDays=Math.min(analyticsRange===9999?60:analyticsRange,60);
+  html+=`<div class="heatmap-grid">`;
+  for(let i=heatDays-1;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const key='checked_'+d.toDateString();
+    const data=JSON.parse(localStorage.getItem(key)||'{}');
+    const logEntry=logs.find(l=>l.date===d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}));
+    const steps=logEntry?logEntry.steps.length:0;
+    const isToday=i===0;
+    let cls='hm-none';
+    if(steps>=6) cls='hm-full';
+    else if(steps>=4) cls='hm-high';
+    else if(steps>=2) cls='hm-mid';
+    else if(steps>=1) cls='hm-low';
+    html+=`<div class="hm-cell ${cls}${isToday?' hm-today':''}" title="${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}: ${steps} steps"></div>`;
+  }
+  html+=`</div>
+  <div class="hm-legend">
+    <span class="hm-legend-lbl">Less</span>
+    <div class="hm-legend-dots">
+      <div class="hm-legend-dot" style="background:rgba(201,184,245,0.1);border:1px solid rgba(201,184,245,0.2);"></div>
+      <div class="hm-legend-dot" style="background:rgba(208,132,240,0.2);"></div>
+      <div class="hm-legend-dot" style="background:rgba(208,132,240,0.45);"></div>
+      <div class="hm-legend-dot" style="background:rgba(208,132,240,0.75);"></div>
+      <div class="hm-legend-dot" style="background:var(--accent);"></div>
+    </div>
+    <span class="hm-legend-lbl">Full</span>
+  </div></div>`;
+
+  // Day of week
+  html+=`<div class="section-label">Best days of the week</div><div class="day-breakdown-card">`;
+  dayBreakdown.forEach(day=>{
+    const color=day.pct>=80?'#a8e6cf':day.pct>=50?'#a8d8f0':'#f7c5a0';
+    html+=`<div class="day-row">
+      <span class="day-name">${day.name}</span>
+      <div class="day-bar-bg"><div class="day-bar-fill" style="width:${day.pct}%;background:${color};"></div></div>
+      <span class="day-pct">${day.total>0?day.pct+'%':'—'}</span>
+    </div>`;
+  });
+  html+=`</div>`;
+
+  // Mask breakdown
+  if(masks.length>0){
+    html+=`<div class="section-label">Mask frequency</div><div class="consistency-card">`;
+    masks.forEach(([name,count])=>{
+      html+=`<div class="mask-freq-row"><span class="mask-freq-name">${name}</span><span class="mask-freq-count">${count}x</span></div>`;
+    });
+    html+=`</div>`;
+  }
+
+  el.innerHTML=html;
+}
+
+if(!localStorage.getItem('installed')) document.getElementById('installBanner').style.display='flex';
+window.addEventListener('appinstalled',()=>{ localStorage.setItem('installed','1'); document.getElementById('installBanner').style.display='none'; });
+
+setTip(); renderAll(); updateProgress();
+if('Notification' in window&&Notification.permission!=='denied') Notification.requestPermission();
+</script>
+</body>
+</html>
